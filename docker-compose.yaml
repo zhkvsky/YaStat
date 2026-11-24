@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:19-alpine
+    container_name: yastat_db
+    environment:
+      POSTGRES_DB: yastat
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+
+volumes:
+  postgres_data:
