@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -20,6 +21,7 @@ const (
 	securityBaseURL   = "https://api360.yandex.net/security/v1"
 	statisticsBaseURL = "https://cloud-api.yandex.net/v1/directory"
 	defaultPageSize   = "100"
+	statsPageSize     = "1000"
 	maxAuditPages     = 10
 )
 
@@ -91,6 +93,7 @@ func (c *Client) FetchUserStatistics(ctx context.Context, orgID, startDate, endD
 	)
 
 	baseEndpoint := fmt.Sprintf("%s/organizations/%s/users/statistics", statisticsBaseURL, orgID)
+	page := 1
 
 	for {
 		parsedURL, err := url.Parse(baseEndpoint)
@@ -101,7 +104,7 @@ func (c *Client) FetchUserStatistics(ctx context.Context, orgID, startDate, endD
 		query := parsedURL.Query()
 		query.Set("start_date", startDate)
 		query.Set("end_date", endDate)
-		query.Set("limit", defaultPageSize)
+		query.Set("limit", statsPageSize)
 
 		if iterationKey != "" {
 			query.Set("iteration_key", iterationKey)
@@ -111,16 +114,18 @@ func (c *Client) FetchUserStatistics(ctx context.Context, orgID, startDate, endD
 
 		var pageResp model.YandexStatsResponse
 		if err := c.doGet(ctx, parsedURL.String(), &pageResp); err != nil {
-			return nil, fmt.Errorf("fetch statistics page: %w", err)
+			return nil, fmt.Errorf("fetch statistics page %d: %w", page, err)
 		}
 
 		allItems = append(allItems, pageResp.Items...)
+		log.Printf("fetched statistics page %d (%d items, total %d)", page, len(pageResp.Items), len(allItems))
 
 		if pageResp.IterationKey == "" {
 			break
 		}
 
 		iterationKey = pageResp.IterationKey
+		page++
 	}
 
 	return allItems, nil

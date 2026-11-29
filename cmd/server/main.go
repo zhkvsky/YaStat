@@ -18,7 +18,7 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
 	pool, err := pgxpool.New(ctx, cfg.DBDSN())
@@ -40,7 +40,7 @@ func main() {
 	}
 
 	endDate := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	startDate := time.Now().AddDate(0, 0, -7).Format("2006-01-02")
+	startDate := time.Now().AddDate(0, 0, -2).Format("2006-01-02")
 
 	stats, err := yaClient.FetchUserStatistics(ctx, orgID, startDate, endDate)
 	if err != nil {

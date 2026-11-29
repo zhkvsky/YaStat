@@ -1,7 +1,10 @@
 // Package model defines domain entities and external API data transfer objects.
 package model
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // User represents an organization employee stored in the database.
 type User struct {
@@ -118,32 +121,32 @@ type YandexStatsResponse struct {
 
 // YandexStatItem maps a single daily user record from Yandex 360 statistics API.
 type YandexStatItem struct {
-	Date                                string `json:"date"`
-	UserID                              string `json:"user_id"`
-	Nickname                            string `json:"nickname"`
-	AccountType                         string `json:"account_type"`
-	Name                                string `json:"name"`
-	IsAdmin                             bool   `json:"is_admin"`
-	IsManager                           bool   `json:"is_manager"`
-	IsEnabled                           bool   `json:"is_enabled"`
-	MailLastUsageDate                   string `json:"mail_last_usage_date"`
-	MailSentLettersCount                int    `json:"mail_sent_letters_count"`
-	MailReceivedLettersCount            int    `json:"mail_received_letters_count"`
-	MailReadLettersCount                int    `json:"mail_read_letters_count"`
-	MailRepliedLettersCount             int    `json:"mail_replied_letters_count"`
-	DiskLastUsageDate                   string `json:"disk_last_usage_date"`
-	DiskUploadedFilesCount              int    `json:"disk_uploaded_files_count"`
-	DiskFileViewsCount                  int    `json:"disk_file_views_count"`
-	DiskDownloadedFilesCount            int    `json:"disk_downloaded_files_count"`
-	MessengerLastUsageDate              string `json:"messenger_last_usage_date"`
-	MessengerCallsCount                 int    `json:"messenger_calls_count"`
-	MessengerChatsCreatedCount          int    `json:"messenger_chats_created_count"`
-	MessengerChannelsCreatedCount       int    `json:"messenger_channels_created_count"`
-	TelemostLastUsageDate               string `json:"telemost_last_usage_date"`
-	TelemostConferencesCount            int    `json:"telemost_conferences_count"`
-	TelemostConferencesCreatedCount     int    `json:"telemost_conferences_created_count"`
-	TelemostConferencesTotalTimeMinutes int    `json:"telemost_conferences_total_time_minutes"`
-	TelemostLiveStreamsCreatedCount     int    `json:"telemost_live_streams_created_count"`
-	TelemostLiveStreamsCount            int    `json:"telemost_live_streams_count"`
-	TelemostConferencesAvgTimeMinutes   int    `json:"telemost_conferences_average_time_minutes"`
+	Date                                string      `json:"date"`
+	UserID                              json.Number `json:"user_id"`
+	Nickname                            string      `json:"nickname"`
+	AccountType                         string      `json:"account_type"`
+	Name                                string      `json:"name"`
+	IsAdmin                             bool        `json:"is_admin"`
+	IsManager                           bool        `json:"is_manager"`
+	IsEnabled                           bool        `json:"is_enabled"`
+	MailLastUsageDate                   string      `json:"mail_last_usage_date"`
+	MailSentLettersCount                int         `json:"mail_sent_letters_count"`
+	MailReceivedLettersCount            int         `json:"mail_received_letters_count"`
+	MailReadLettersCount                int         `json:"mail_read_letters_count"`
+	MailRepliedLettersCount             int         `json:"mail_replied_letters_count"`
+	DiskLastUsageDate                   string      `json:"disk_last_usage_date"`
+	DiskUploadedFilesCount              int         `json:"disk_uploaded_files_count"`
+	DiskFileViewsCount                  int         `json:"disk_file_views_count"`
+	DiskDownloadedFilesCount            int         `json:"disk_downloaded_files_count"`
+	MessengerLastUsageDate              string      `json:"messenger_last_usage_date"`
+	MessengerCallsCount                 int         `json:"messenger_calls_count"`
+	MessengerChatsCreatedCount          int         `json:"messenger_chats_created_count"`
+	MessengerChannelsCreatedCount       int         `json:"messenger_channels_created_count"`
+	TelemostLastUsageDate               string      `json:"telemost_last_usage_date"`
+	TelemostConferencesCount            int         `json:"telemost_conferences_count"`
+	TelemostConferencesCreatedCount     int         `json:"telemost_conferences_created_count"`
+	TelemostConferencesTotalTimeMinutes int         `json:"telemost_conferences_total_time_minutes"`
+	TelemostLiveStreamsCreatedCount     int         `json:"telemost_live_streams_created_count"`
+	TelemostLiveStreamsCount            int         `json:"telemost_live_streams_count"`
+	TelemostConferencesAvgTimeMinutes   int         `json:"telemost_conferences_average_time_minutes"`
 }
