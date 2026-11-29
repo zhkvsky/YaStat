@@ -55,6 +55,61 @@ type AuditLog struct {
 	Details        map[string]any `json:"details"`
 }
 
+// YandexOrgsResponse maps the response from the Yandex 360 organizations endpoint.
+type YandexOrgsResponse struct {
+	Organizations []YandexOrg `json:"organizations"`
+}
+
+// YandexOrg represents a single Yandex 360 organization.
+type YandexOrg struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// YandexUsersResponse maps the paginated response from UserService_List.
+type YandexUsersResponse struct {
+	Users   []YandexDirectoryUser `json:"users"`
+	Page    int                   `json:"page"`
+	PerPage int                   `json:"perPage"`
+	Pages   int                   `json:"pages"`
+	Total   int                   `json:"total"`
+}
+
+// YandexDirectoryUser represents a user record from Yandex 360 Directory API.
+type YandexDirectoryUser struct {
+	ID        string         `json:"id"`
+	Nickname  string         `json:"nickname"`
+	Name      YandexUserName `json:"name"`
+	IsAdmin   bool           `json:"isAdmin"`
+	IsEnabled bool           `json:"isEnabled"`
+}
+
+// YandexUserName holds structured name parts of a Yandex 360 user.
+type YandexUserName struct {
+	First  string `json:"first"`
+	Last   string `json:"last"`
+	Middle string `json:"middle"`
+}
+
+// FullName formats the user's full name as "Last First".
+func (n YandexUserName) FullName() string {
+	if n.Last != "" && n.First != "" {
+		return n.Last + " " + n.First
+	}
+
+	if n.First != "" {
+		return n.First
+	}
+
+	return n.Last
+}
+
+// YandexAuditLogResponse maps the paginated response from Yandex 360 audit log API.
+type YandexAuditLogResponse struct {
+	Events        []map[string]any `json:"events"`
+	NextPageToken string           `json:"nextPageToken"`
+}
+
 // YandexStatsResponse maps the paginated JSON response from Yandex 360 statistics API.
 type YandexStatsResponse struct {
 	Items        []YandexStatItem `json:"items"`
