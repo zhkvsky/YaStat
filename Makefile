@@ -1,4 +1,4 @@
-.PHONY: format test test-race check
+.PHONY: format test test-race check sync run
 
 # Format all Go files in the project
 format:
@@ -16,3 +16,11 @@ test-race:
 # Run golangci-lint with configured rules (including wsl_v5)
 check:
 	golangci-lint run ./...
+
+# Run one-off data sync for the last 2 days
+sync:
+	go run ./cmd/sync -days 2
+
+# Start the web server
+run:
+	go run ./cmd/server
