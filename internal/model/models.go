@@ -150,3 +150,65 @@ type YandexStatItem struct {
 	TelemostLiveStreamsCount            int         `json:"telemost_live_streams_count"`
 	TelemostConferencesAvgTimeMinutes   int         `json:"telemost_conferences_average_time_minutes"`
 }
+
+// KPISummary holds aggregated metrics and available date bounds for the dashboard header.
+type KPISummary struct {
+	MinDate             string `json:"min_date"`
+	MaxDate             string `json:"max_date"`
+	TotalUsers          int    `json:"total_users"`
+	ActiveUsers         int    `json:"active_users"`
+	MailSent            int64  `json:"mail_sent"`
+	MailReceived        int64  `json:"mail_received"`
+	DiskUploaded        int64  `json:"disk_uploaded"`
+	DiskDownloaded      int64  `json:"disk_downloaded"`
+	MessengerCalls      int64  `json:"messenger_calls"`
+	TelemostConferences int64  `json:"telemost_conferences"`
+	TelemostMinutes     int64  `json:"telemost_minutes"`
+}
+
+// DailyChartPoint holds aggregated daily activity metrics across services.
+type DailyChartPoint struct {
+	Date                string `json:"date"`
+	MailSent            int64  `json:"mail_sent"`
+	MailRead            int64  `json:"mail_read"`
+	DiskUploaded        int64  `json:"disk_uploaded"`
+	DiskDownloaded      int64  `json:"disk_downloaded"`
+	DiskViews           int64  `json:"disk_views"`
+	MessengerCalls      int64  `json:"messenger_calls"`
+	MessengerChats      int64  `json:"messenger_chats"`
+	TelemostConferences int64  `json:"telemost_conferences"`
+	TelemostMinutes     int64  `json:"telemost_minutes"`
+}
+
+// UserSummary represents a user profile combined with aggregated activity totals for a period.
+type UserSummary struct {
+	UserID          string `json:"user_id"`
+	Nickname        string `json:"nickname"`
+	Name            string `json:"name"`
+	AccountType     string `json:"account_type"`
+	IsAdmin         bool   `json:"is_admin"`
+	IsManager       bool   `json:"is_manager"`
+	IsEnabled       bool   `json:"is_enabled"`
+	MailSent        int64  `json:"mail_sent"`
+	DiskActions     int64  `json:"disk_actions"`
+	MessengerCalls  int64  `json:"messenger_calls"`
+	TelemostMinutes int64  `json:"telemost_minutes"`
+}
+
+// UsersListResponse wraps paginated user summaries with total match count.
+type UsersListResponse struct {
+	Items []UserSummary `json:"items"`
+	Total int           `json:"total"`
+}
+
+// UserDetailResponse holds user profile metadata and daily activity rows.
+type UserDetailResponse struct {
+	User  User            `json:"user"`
+	Stats []UserDailyStat `json:"stats"`
+}
+
+// AuditLogsResponse wraps paginated audit log events with total match count.
+type AuditLogsResponse struct {
+	Items []AuditLog `json:"items"`
+	Total int        `json:"total"`
+}
