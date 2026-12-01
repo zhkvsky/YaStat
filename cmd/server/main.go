@@ -1,15 +1,29 @@
-// Package main is the entry point for the YaStat server application.
+// Package main is the entry point for the YaStat web server application.
 package main
 
 import (
 	"context"
+	"errors"
 	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"yastat/internal/config"
+	"yastat/internal/handler"
+	"yastat/internal/repository"
+	"yastat/internal/syncer"
 	"yastat/internal/yandex"
+)
+
+const (
+	syncInterval     = 24 * time.Hour
+	shutdownTimeout  = 10 * time.Second
+	readHeaderTimout = 5 * time.Second
 )
 
 func main() {
@@ -18,8 +32,8 @@ func main() {
 		log.Fatalf("failed to load config: %v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	pool, err := pgxpool.New(ctx, cfg.DBDSN())
 	if err != nil {
@@ -39,13 +53,36 @@ func main() {
 		log.Fatalf("failed to resolve organization ID: %v", err)
 	}
 
-	endDate := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	startDate := time.Now().AddDate(0, 0, -2).Format("2006-01-02")
+	repo := repository.New(pool)
+	dataSyncer := syncer.New(yaClient, repo, orgID, cfg.BackfillDays)
 
-	stats, err := yaClient.FetchUserStatistics(ctx, orgID, startDate, endDate)
-	if err != nil {
-		log.Fatalf("failed to fetch user statistics: %v", err)
+	go dataSyncer.StartScheduler(ctx, syncInterval)
+
+	apiHandler := handler.New(repo)
+	mux := http.NewServeMux()
+	apiHandler.RegisterRoutes(mux)
+
+	srv := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           mux,
+		ReadHeaderTimeout: readHeaderTimout,
 	}
 
-	log.Printf("org_id=%s: fetched %d daily stat records (%s .. %s)", orgID, len(stats), startDate, endDate)
+	go func() {
+		log.Printf("YaStat web server listening on http://localhost:%s", cfg.Port)
+
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("http server error: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Println("shutting down server gracefully...")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("server shutdown error: %v", err)
+	}
 }
