@@ -4,9 +4,10 @@
 format:
 	gofmt -s -w .
 
-# Run unit tests with coverage report (generates coverage.out and coverage.html)
+# Run unit tests with function-level and HTML coverage reports
 test:
-	go test -v -coverprofile=coverage.out ./...
+	go test -coverprofile=coverage.out ./...
+	go tool cover -func=coverage.out
 	go tool cover -html=coverage.out -o coverage.html
 
 # Run tests with race condition detector enabled
