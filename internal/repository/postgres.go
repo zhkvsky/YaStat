@@ -331,18 +331,29 @@ func (r *Repository) GetKPISummary(ctx context.Context, from, to time.Time) (mod
 		SELECT
 			COUNT(DISTINCT user_id) FILTER (
 				WHERE mail_sent_letters_count > 0
+				   OR mail_read_letters_count > 0
 				   OR disk_uploaded_files_count > 0
 				   OR disk_downloaded_files_count > 0
+				   OR disk_file_views_count > 0
 				   OR messenger_calls_count > 0
+				   OR messenger_chats_created_count > 0
 				   OR telemost_conferences_count > 0
 			),
 			COALESCE(SUM(mail_sent_letters_count), 0),
 			COALESCE(SUM(mail_received_letters_count), 0),
+			COALESCE(SUM(mail_read_letters_count), 0),
+			COALESCE(SUM(mail_replied_letters_count), 0),
 			COALESCE(SUM(disk_uploaded_files_count), 0),
 			COALESCE(SUM(disk_downloaded_files_count), 0),
+			COALESCE(SUM(disk_file_views_count), 0),
 			COALESCE(SUM(messenger_calls_count), 0),
+			COALESCE(SUM(messenger_chats_created_count), 0),
+			COALESCE(SUM(messenger_channels_created_count), 0),
 			COALESCE(SUM(telemost_conferences_count), 0),
-			COALESCE(SUM(telemost_conferences_total_time_minutes), 0)
+			COALESCE(SUM(telemost_conferences_created_count), 0),
+			COALESCE(SUM(telemost_conferences_total_time_minutes), 0),
+			COALESCE(ROUND(AVG(NULLIF(telemost_conferences_average_time_minutes, 0))), 0)::BIGINT,
+			COALESCE(SUM(telemost_live_streams_count + telemost_live_streams_created_count), 0)
 		FROM user_daily_stats
 		WHERE stat_date BETWEEN $1 AND $2`
 
@@ -350,11 +361,19 @@ func (r *Repository) GetKPISummary(ctx context.Context, from, to time.Time) (mod
 		&summary.ActiveUsers,
 		&summary.MailSent,
 		&summary.MailReceived,
+		&summary.MailRead,
+		&summary.MailReplied,
 		&summary.DiskUploaded,
 		&summary.DiskDownloaded,
+		&summary.DiskViews,
 		&summary.MessengerCalls,
+		&summary.MessengerChats,
+		&summary.MessengerChannels,
 		&summary.TelemostConferences,
+		&summary.TelemostCreated,
 		&summary.TelemostMinutes,
+		&summary.TelemostAvgMinutes,
+		&summary.TelemostStreams,
 	)
 	if err != nil {
 		return summary, fmt.Errorf("query kpi summary: %w", err)
@@ -448,8 +467,11 @@ func (r *Repository) GetUsersWithStats(ctx context.Context, from, to time.Time, 
 			u.is_manager,
 			u.is_enabled,
 			COALESCE(SUM(s.mail_sent_letters_count), 0) AS mail_sent,
+			COALESCE(SUM(s.mail_received_letters_count), 0) AS mail_received,
 			COALESCE(SUM(s.disk_uploaded_files_count + s.disk_downloaded_files_count + s.disk_file_views_count), 0) AS disk_actions,
 			COALESCE(SUM(s.messenger_calls_count), 0) AS messenger_calls,
+			COALESCE(SUM(s.messenger_chats_created_count), 0) AS messenger_chats,
+			COALESCE(SUM(s.telemost_conferences_count), 0) AS telemost_count,
 			COALESCE(SUM(s.telemost_conferences_total_time_minutes), 0) AS telemost_minutes
 		FROM users u
 		LEFT JOIN user_daily_stats s ON u.user_id = s.user_id AND s.stat_date BETWEEN $1 AND $2
@@ -484,8 +506,11 @@ func (r *Repository) GetUsersWithStats(ctx context.Context, from, to time.Time, 
 			&item.IsManager,
 			&item.IsEnabled,
 			&item.MailSent,
+			&item.MailReceived,
 			&item.DiskActions,
 			&item.MessengerCalls,
+			&item.MessengerChats,
+			&item.TelemostCount,
 			&item.TelemostMinutes,
 		)
 		if err != nil {
