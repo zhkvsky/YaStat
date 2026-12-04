@@ -1,4 +1,4 @@
-// Application state for filters, pagination, theme, and chart instances
+// Application state for filters, pagination, color theme, and chart instances
 const state = {
     theme: localStorage.getItem('yastat-theme') === 'dark' ? 'dark' : 'light',
     from: '',
@@ -21,6 +21,14 @@ const state = {
     modalChart: null
 };
 
+// Distinct service colors: Mail (Orange), Disk (Blue), Messenger (Emerald), Telemost (Violet)
+const serviceColors = {
+    mail: '#ea580c',
+    disk: '#2563eb',
+    messenger: '#10b981',
+    telemost: '#8b5cf6'
+};
+
 const numFmt = new Intl.NumberFormat('ru-RU');
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -36,17 +44,20 @@ function isDarkTheme() {
 function syncThemeUI() {
     const html = document.documentElement;
     const toggleBtn = document.getElementById('theme-toggle');
-    const iconEl = document.getElementById('theme-icon');
+    const sunIcon = document.getElementById('theme-icon-sun');
+    const moonIcon = document.getElementById('theme-icon-moon');
     const dark = isDarkTheme();
 
     if (dark) {
         html.classList.add('dark');
         toggleBtn.setAttribute('aria-checked', 'true');
-        iconEl.textContent = '🌙';
+        sunIcon.classList.add('hidden');
+        moonIcon.classList.remove('hidden');
     } else {
         html.classList.remove('dark');
         toggleBtn.setAttribute('aria-checked', 'false');
-        iconEl.textContent = '☀️';
+        moonIcon.classList.add('hidden');
+        sunIcon.classList.remove('hidden');
     }
 }
 
@@ -91,6 +102,7 @@ function bindEvents() {
     document.getElementById('tab-overview').addEventListener('click', () => switchTab('overview'));
     document.getElementById('tab-audit').addEventListener('click', () => switchTab('audit'));
 
+    // Debounced employee search input
     let searchTimer = null;
     document.getElementById('users-search').addEventListener('input', (e) => {
         clearTimeout(searchTimer);
@@ -99,6 +111,14 @@ function bindEvents() {
             state.usersOffset = 0;
             loadUsers();
         }, 300);
+    });
+
+    // Event delegation for employee table rows
+    document.getElementById('users-tbody').addEventListener('click', (e) => {
+        const row = e.target.closest('tr[data-user-id]');
+        if (row && row.dataset.userId) {
+            openUserModal(row.dataset.userId);
+        }
     });
 
     document.getElementById('users-prev').addEventListener('click', () => {
@@ -160,8 +180,8 @@ function switchTab(tabName) {
     const viewOverview = document.getElementById('view-overview');
     const viewAudit = document.getElementById('view-audit');
 
-    const activeClass = 'py-3 text-sm font-medium border-b-2 border-amber-500 text-amber-600 dark:border-amber-400 dark:text-amber-400 transition cursor-pointer';
-    const inactiveClass = 'py-3 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer';
+    const activeClass = 'py-2.5 text-sm font-medium border-b-2 border-blue-600 text-blue-600 dark:border-blue-500 dark:text-blue-400 transition cursor-pointer';
+    const inactiveClass = 'py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition cursor-pointer';
 
     if (isOverview) {
         tabOverview.className = activeClass;
@@ -218,15 +238,15 @@ async function loadKPI(syncDateInputs) {
 
         document.getElementById('kpi-active-users').textContent = numFmt.format(activeUsers);
         document.getElementById('kpi-total-users').textContent = `из ${numFmt.format(totalUsers)}`;
-        document.getElementById('kpi-users-pct').textContent = `Вовлечённость за период: ${activePct}%`;
+        document.getElementById('kpi-users-pct').textContent = `Вовлечённость: ${activePct}%`;
 
         document.getElementById('kpi-mail-sent').textContent = numFmt.format(data.mail_sent || 0);
         document.getElementById('kpi-mail-details').textContent =
-            `Получ: ${numFmt.format(data.mail_received || 0)} • Прочит: ${numFmt.format(data.mail_read || 0)} • Отв: ${numFmt.format(data.mail_replied || 0)}`;
+            `Получ.: ${numFmt.format(data.mail_received || 0)} • Прочит.: ${numFmt.format(data.mail_read || 0)} • Отв.: ${numFmt.format(data.mail_replied || 0)}`;
 
         document.getElementById('kpi-disk-uploaded').textContent = numFmt.format(data.disk_uploaded || 0);
         document.getElementById('kpi-disk-details').textContent =
-            `Скач: ${numFmt.format(data.disk_downloaded || 0)} • Просм: ${numFmt.format(data.disk_views || 0)}`;
+            `Скач.: ${numFmt.format(data.disk_downloaded || 0)} • Просм.: ${numFmt.format(data.disk_views || 0)}`;
 
         document.getElementById('kpi-messenger-calls').textContent = numFmt.format(data.messenger_calls || 0);
         document.getElementById('kpi-messenger-details').textContent =
@@ -234,11 +254,11 @@ async function loadKPI(syncDateInputs) {
 
         document.getElementById('kpi-telemost-minutes').textContent = numFmt.format(data.telemost_minutes || 0);
         document.getElementById('kpi-telemost-details').textContent =
-            `Встреч: ${numFmt.format(data.telemost_conferences || 0)} (созд: ${numFmt.format(data.telemost_created || 0)}) • Ср: ${data.telemost_avg_minutes || 0}м`;
+            `Встреч: ${numFmt.format(data.telemost_conferences || 0)} (созд.: ${numFmt.format(data.telemost_created || 0)}) • Ср.: ${data.telemost_avg_minutes || 0}м • Эфиров: ${numFmt.format(data.telemost_streams || 0)}`;
 
         renderDonutChart(data);
     } catch (err) {
-        console.error('Failed to load KPI:', err);
+        console.error('Failed to load KPI summary:', err);
     }
 }
 
@@ -269,22 +289,26 @@ function renderDailyAreaChart(points) {
     const options = {
         chart: {
             type: 'area',
-            height: 320,
+            height: 300,
             background: 'transparent',
             toolbar: { show: false },
             zoom: { enabled: false }
         },
         theme: { mode: dark ? 'dark' : 'light' },
-        colors: ['#f59e0b', '#0ea5e9', '#14b8a6', '#a855f7'],
+        colors: [serviceColors.mail, serviceColors.disk, serviceColors.messenger, serviceColors.telemost],
         dataLabels: { enabled: false },
         stroke: { curve: 'smooth', width: 2.5 },
         fill: {
             type: 'gradient',
-            gradient: { shadeIntensity: 1, opacityFrom: dark ? 0.35 : 0.25, opacityTo: 0.04 }
+            gradient: { shadeIntensity: 1, opacityFrom: 0.14, opacityTo: 0.0 }
+        },
+        markers: {
+            size: points.length <= 2 ? 4 : 0,
+            strokeWidth: 0
         },
         series: [
-            { name: 'Почта (отпр + прочит)', data: mailSeries },
-            { name: 'Диск (загр + скач + просм)', data: diskSeries },
+            { name: 'Почта (отпр. + прочит.)', data: mailSeries },
+            { name: 'Диск (загр. + скач. + просм.)', data: diskSeries },
             { name: 'Мессенджер (звонки + чаты)', data: messengerSeries },
             { name: 'Телемост (встречи)', data: telemostSeries }
         ],
@@ -300,7 +324,7 @@ function renderDailyAreaChart(points) {
                 formatter: (val) => numFmt.format(Math.round(val))
             }
         },
-        grid: { borderColor: gridColor, strokeDashArray: 4 },
+        grid: { borderColor: gridColor, strokeDashArray: 3 },
         legend: { position: 'top', horizontalAlign: 'left', labels: { colors: legendColor } },
         tooltip: { theme: dark ? 'dark' : 'light' }
     };
@@ -327,11 +351,11 @@ function renderDonutChart(kpi) {
     const options = {
         chart: {
             type: 'donut',
-            height: 300,
+            height: 290,
             background: 'transparent'
         },
         theme: { mode: dark ? 'dark' : 'light' },
-        colors: ['#f59e0b', '#0ea5e9', '#14b8a6', '#a855f7'],
+        colors: [serviceColors.mail, serviceColors.disk, serviceColors.messenger, serviceColors.telemost],
         labels: ['Почта', 'Диск', 'Мессенджер', 'Телемост'],
         series: [mailTotal, diskTotal, messengerTotal, telemostTotal],
         stroke: { show: true, colors: [strokeColor], width: 2 },
@@ -340,7 +364,7 @@ function renderDonutChart(kpi) {
         plotOptions: {
             pie: {
                 donut: {
-                    size: '65%',
+                    size: '66%',
                     labels: {
                         show: true,
                         name: { color: totalLabelColor },
@@ -384,7 +408,7 @@ async function loadUsers() {
         renderUsersTable(data.items || []);
         updateUsersPagination();
     } catch (err) {
-        console.error('Failed to load users:', err);
+        console.error('Failed to load users list:', err);
     }
 }
 
@@ -397,25 +421,25 @@ function renderUsersTable(users) {
 
     tbody.innerHTML = users.map(u => {
         const badges = [];
-        if (u.is_admin) badges.push('<span class="px-2 py-0.5 text-[11px] rounded bg-rose-500/10 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400 border border-rose-500/30">Admin</span>');
-        if (u.is_manager) badges.push('<span class="px-2 py-0.5 text-[11px] rounded bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400 border border-amber-500/30">Manager</span>');
-        if (badges.length === 0) badges.push('<span class="px-2 py-0.5 text-[11px] rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">User</span>');
+        if (u.is_admin) badges.push('<span class="px-2 py-0.5 text-[11px] rounded bg-rose-500/10 text-rose-700 dark:bg-rose-500/15 dark:text-rose-400 border border-rose-500/25">Администратор</span>');
+        if (u.is_manager) badges.push('<span class="px-2 py-0.5 text-[11px] rounded bg-blue-500/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400 border border-blue-500/25">Руководитель</span>');
+        if (badges.length === 0) badges.push('<span class="px-2 py-0.5 text-[11px] rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">Сотрудник</span>');
 
         return `
-            <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/80 transition cursor-pointer" onclick="openUserModal('${escapeHtml(u.user_id)}')">
-                <td class="py-3.5 px-6">
+            <tr data-user-id="${escapeHtml(u.user_id)}" class="hover:bg-slate-50 dark:hover:bg-slate-850/80 transition cursor-pointer">
+                <td class="py-3 px-5">
                     <div class="font-medium text-slate-900 dark:text-white">${escapeHtml(u.name || u.nickname)}</div>
-                    <div class="text-xs text-slate-500 dark:text-slate-400">@${escapeHtml(u.nickname)} • <span class="font-mono text-[11px]">${escapeHtml(u.user_id)}</span></div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">@${escapeHtml(u.nickname)} • ID ${escapeHtml(u.user_id)}</div>
                 </td>
-                <td class="py-3.5 px-4">
+                <td class="py-3 px-4">
                     <div class="flex flex-wrap gap-1">${badges.join('')}</div>
                 </td>
-                <td class="py-3.5 px-4 text-right font-mono text-slate-700 dark:text-slate-200">${numFmt.format(u.mail_sent)} / ${numFmt.format(u.mail_received)}</td>
-                <td class="py-3.5 px-4 text-right font-mono text-slate-700 dark:text-slate-200">${numFmt.format(u.disk_actions)}</td>
-                <td class="py-3.5 px-4 text-right font-mono text-slate-700 dark:text-slate-200">${numFmt.format(u.messenger_calls)} / ${numFmt.format(u.messenger_chats)}</td>
-                <td class="py-3.5 px-4 text-right font-mono text-amber-600 dark:text-amber-400 font-medium">${numFmt.format(u.telemost_count)} (${numFmt.format(u.telemost_minutes)}м)</td>
-                <td class="py-3.5 px-6 text-right">
-                    <span class="text-xs text-amber-600 dark:text-amber-400 hover:underline font-medium">Все метрики →</span>
+                <td class="py-3 px-4 text-right text-slate-700 dark:text-slate-200">${numFmt.format(u.mail_sent)} / ${numFmt.format(u.mail_received)}</td>
+                <td class="py-3 px-4 text-right text-slate-700 dark:text-slate-200">${numFmt.format(u.disk_actions)}</td>
+                <td class="py-3 px-4 text-right text-slate-700 dark:text-slate-200">${numFmt.format(u.messenger_calls)} / ${numFmt.format(u.messenger_chats)}</td>
+                <td class="py-3 px-4 text-right text-slate-900 dark:text-slate-100 font-medium">${numFmt.format(u.telemost_count)} (${numFmt.format(u.telemost_minutes)} мин.)</td>
+                <td class="py-3 px-5 text-right">
+                    <span class="text-xs text-blue-600 dark:text-blue-400 hover:underline font-medium">Подробнее</span>
                 </td>
             </tr>
         `;
@@ -445,13 +469,13 @@ async function openUserModal(userID) {
         const u = detail.user;
         document.getElementById('modal-user-name').textContent = u.name || u.nickname;
         document.getElementById('modal-user-meta').textContent =
-            `@${u.nickname} • ID: ${u.user_id} • Тип аккаунта: ${u.account_type || 'domain'}`;
+            `@${u.nickname} • ID ${u.user_id} • Тип учётной записи: ${u.account_type || 'domain'}`;
 
         const badges = [];
-        if (u.is_admin) badges.push('<span class="px-2 py-0.5 text-xs rounded bg-rose-500/15 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300">Admin</span>');
-        if (u.is_manager) badges.push('<span class="px-2 py-0.5 text-xs rounded bg-amber-500/15 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">Manager</span>');
+        if (u.is_admin) badges.push('<span class="px-2 py-0.5 text-xs rounded bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">Администратор</span>');
+        if (u.is_manager) badges.push('<span class="px-2 py-0.5 text-xs rounded bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">Руководитель</span>');
         badges.push(u.is_enabled
-            ? '<span class="px-2 py-0.5 text-xs rounded bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Активен (30д)</span>'
+            ? '<span class="px-2 py-0.5 text-xs rounded bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">Активен за 30 дней</span>'
             : '<span class="px-2 py-0.5 text-xs rounded bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300">Неактивен</span>'
         );
         document.getElementById('modal-user-badges').innerHTML = badges.join('');
@@ -460,7 +484,7 @@ async function openUserModal(userID) {
         renderUserLastUsage(state.lastModalStats);
         renderUserModalStats(state.lastModalStats);
     } catch (err) {
-        console.error('Failed to load user detail:', err);
+        console.error('Failed to load employee details:', err);
     }
 }
 
@@ -470,16 +494,16 @@ function renderUserLastUsage(stats) {
     const fmtDate = (val) => (val ? String(val).slice(0, 10) : 'нет данных');
 
     const items = [
-        { label: 'Почта (посл. вход)', val: fmtDate(latest.mail_last_usage_date) },
-        { label: 'Диск (посл. вход)', val: fmtDate(latest.disk_last_usage_date) },
-        { label: 'Мессенджер (посл. вход)', val: fmtDate(latest.messenger_last_usage_date) },
-        { label: 'Телемост (посл. вход)', val: fmtDate(latest.telemost_last_usage_date) }
+        { label: 'Почта — последний вход', val: fmtDate(latest.mail_last_usage_date) },
+        { label: 'Диск — последний вход', val: fmtDate(latest.disk_last_usage_date) },
+        { label: 'Мессенджер — последний вход', val: fmtDate(latest.messenger_last_usage_date) },
+        { label: 'Телемост — последний вход', val: fmtDate(latest.telemost_last_usage_date) }
     ];
 
     container.innerHTML = items.map(it => `
         <div class="bg-slate-50 dark:bg-slate-850 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
             <div class="text-[11px] text-slate-500 dark:text-slate-400">${it.label}</div>
-            <div class="font-mono font-medium text-slate-800 dark:text-slate-200 mt-0.5">${it.val}</div>
+            <div class="font-medium text-slate-800 dark:text-slate-200 mt-0.5 tabular-nums">${it.val}</div>
         </div>
     `).join('');
 }
@@ -487,7 +511,7 @@ function renderUserLastUsage(stats) {
 function renderUserModalStats(stats) {
     const tbody = document.getElementById('modal-stats-tbody');
     if (stats.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-400 dark:text-slate-500">Нет данных за выбранный период</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="15" class="py-6 text-center text-slate-400 dark:text-slate-500">Нет данных за выбранный период</td></tr>';
         if (state.modalChart) state.modalChart.destroy();
         return;
     }
@@ -508,37 +532,41 @@ function renderUserModalStats(stats) {
         diskData.push(s.disk_uploaded_files_count + s.disk_downloaded_files_count + s.disk_file_views_count);
         telemostData.push(s.telemost_conferences_total_time_minutes);
 
+        const streamsTotal = s.telemost_live_streams_count + s.telemost_live_streams_created_count;
+
         return `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/60">
-                <td class="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">${dateStr}</td>
-                <td class="py-2.5 px-3 text-right text-slate-800 dark:text-slate-200">
-                    ${s.mail_sent_letters_count} / ${s.mail_received_letters_count} / ${s.mail_read_letters_count} / ${s.mail_replied_letters_count}
-                </td>
-                <td class="py-2.5 px-3 text-right text-slate-800 dark:text-slate-200">
-                    ${s.disk_uploaded_files_count} / ${s.disk_downloaded_files_count} / ${s.disk_file_views_count}
-                </td>
-                <td class="py-2.5 px-3 text-right text-slate-800 dark:text-slate-200">
-                    ${s.messenger_calls_count} / ${s.messenger_chats_created_count} / ${s.messenger_channels_created_count}
-                </td>
-                <td class="py-2.5 px-4 text-right text-amber-600 dark:text-amber-400 font-mono">
-                    ${s.telemost_conferences_count} / ${s.telemost_conferences_created_count} / ${s.telemost_conferences_total_time_minutes}м / ср ${s.telemost_conferences_average_time_minutes}м / эф ${s.telemost_live_streams_count + s.telemost_live_streams_created_count}
-                </td>
+                <td class="py-2 px-3 text-slate-700 dark:text-slate-300 border-r border-slate-200 dark:border-slate-800 whitespace-nowrap">${dateStr}</td>
+                <td class="py-2 px-2 text-right">${s.mail_sent_letters_count}</td>
+                <td class="py-2 px-2 text-right">${s.mail_received_letters_count}</td>
+                <td class="py-2 px-2 text-right">${s.mail_read_letters_count}</td>
+                <td class="py-2 px-2 text-right border-r border-slate-200 dark:border-slate-800">${s.mail_replied_letters_count}</td>
+                <td class="py-2 px-2 text-right">${s.disk_uploaded_files_count}</td>
+                <td class="py-2 px-2 text-right">${s.disk_downloaded_files_count}</td>
+                <td class="py-2 px-2 text-right border-r border-slate-200 dark:border-slate-800">${s.disk_file_views_count}</td>
+                <td class="py-2 px-2 text-right">${s.messenger_calls_count}</td>
+                <td class="py-2 px-2 text-right">${s.messenger_chats_created_count}</td>
+                <td class="py-2 px-2 text-right border-r border-slate-200 dark:border-slate-800">${s.messenger_channels_created_count}</td>
+                <td class="py-2 px-2 text-right">${s.telemost_conferences_count}</td>
+                <td class="py-2 px-2 text-right">${s.telemost_conferences_created_count}</td>
+                <td class="py-2 px-2 text-right font-medium text-violet-600 dark:text-violet-400 whitespace-nowrap">${s.telemost_conferences_total_time_minutes} (${s.telemost_conferences_average_time_minutes})</td>
+                <td class="py-2 px-2 text-right">${streamsTotal}</td>
             </tr>
         `;
     }).join('');
 
     const options = {
-        chart: { type: 'bar', height: 220, background: 'transparent', toolbar: { show: false } },
+        chart: { type: 'bar', height: 210, background: 'transparent', toolbar: { show: false } },
         theme: { mode: dark ? 'dark' : 'light' },
-        colors: ['#f59e0b', '#0ea5e9', '#a855f7'],
+        colors: [serviceColors.mail, serviceColors.disk, serviceColors.telemost],
         series: [
-            { name: 'Почта (действия)', data: mailData },
-            { name: 'Диск (действия)', data: diskData },
+            { name: 'Почта (операции)', data: mailData },
+            { name: 'Диск (операции)', data: diskData },
             { name: 'Телемост (мин.)', data: telemostData }
         ],
         xaxis: { categories: dates, labels: { style: { colors: labelColor } } },
         yaxis: { labels: { style: { colors: labelColor } } },
-        grid: { borderColor: gridColor },
+        grid: { borderColor: gridColor, strokeDashArray: 3 },
         dataLabels: { enabled: false },
         tooltip: { theme: dark ? 'dark' : 'light' }
     };
@@ -576,7 +604,7 @@ async function loadAuditLogs() {
 function renderAuditTable(items) {
     const tbody = document.getElementById('audit-tbody');
     if (items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-400 dark:text-slate-500">Аудит-события за выбранный период не найдены (проверьте права токена на audit_log)</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-slate-400 dark:text-slate-500">Аудит-события за выбранный период не найдены</td></tr>';
         return;
     }
 
@@ -584,19 +612,19 @@ function renderAuditTable(items) {
         const ts = ev.event_timestamp ? ev.event_timestamp.replace('T', ' ').slice(0, 19) : '—';
         const isDisk = (ev.event_type || '').startsWith('disk');
         const badgeClass = isDisk
-            ? 'bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400 border-sky-500/30'
-            : 'bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400 border-amber-500/30';
+            ? 'bg-blue-500/10 text-blue-700 dark:bg-blue-500/15 dark:text-blue-400 border-blue-500/25'
+            : 'bg-orange-500/10 text-orange-700 dark:bg-orange-500/15 dark:text-orange-400 border-orange-500/25';
 
         const jsonStr = JSON.stringify(ev.details || {}, null, 2);
 
         return `
             <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/60 align-top">
-                <td class="py-3 px-6 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">${escapeHtml(ts)}</td>
-                <td class="py-3 px-4 font-mono text-xs text-slate-800 dark:text-slate-200">${escapeHtml(ev.user_id || '—')}</td>
+                <td class="py-3 px-5 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">${escapeHtml(ts)}</td>
+                <td class="py-3 px-4 text-xs text-slate-800 dark:text-slate-200 tabular-nums">${escapeHtml(ev.user_id || '—')}</td>
                 <td class="py-3 px-4">
                     <span class="px-2.5 py-0.5 text-xs rounded border ${badgeClass}">${escapeHtml(ev.event_type)}</span>
                 </td>
-                <td class="py-3 px-6">
+                <td class="py-3 px-5">
                     <details class="text-xs text-slate-500 dark:text-slate-400">
                         <summary class="cursor-pointer hover:text-slate-800 dark:hover:text-slate-200 select-none">Показать JSON события</summary>
                         <pre class="mt-2 p-3 rounded-lg bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-800 dark:text-slate-300 overflow-x-auto max-w-xl">${escapeHtml(jsonStr)}</pre>
@@ -622,5 +650,6 @@ function escapeHtml(str) {
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
