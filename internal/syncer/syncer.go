@@ -8,22 +8,34 @@ import (
 	"time"
 
 	"yastat/internal/model"
-	"yastat/internal/repository"
-	"yastat/internal/yandex"
 )
 
 const chunkWindowDays = 3
 
+// YandexAPI defines external Yandex 360 API operations required by Syncer.
+type YandexAPI interface {
+	FetchUserStatistics(ctx context.Context, orgID, startDate, endDate string) ([]model.YandexStatItem, error)
+	FetchAuditLogs(ctx context.Context, orgID, service string, after time.Time) ([]map[string]any, error)
+}
+
+// SyncStore defines database persistence operations required by Syncer.
+type SyncStore interface {
+	GetLastStatDate(ctx context.Context) (*time.Time, error)
+	UpsertUsersAndStats(ctx context.Context, items []model.YandexStatItem) error
+	GetLastAuditTimestamp(ctx context.Context) (time.Time, error)
+	InsertAuditLogs(ctx context.Context, logs []model.AuditLog) error
+}
+
 // Syncer manages incremental and periodic synchronization of statistics and audit logs.
 type Syncer struct {
-	yaClient     *yandex.Client
-	repo         *repository.Repository
+	yaClient     YandexAPI
+	repo         SyncStore
 	orgID        string
 	backfillDays int
 }
 
 // New creates a new Syncer instance.
-func New(yaClient *yandex.Client, repo *repository.Repository, orgID string, backfillDays int) *Syncer {
+func New(yaClient YandexAPI, repo SyncStore, orgID string, backfillDays int) *Syncer {
 	if backfillDays <= 0 {
 		backfillDays = 7
 	}

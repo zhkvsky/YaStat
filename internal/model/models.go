@@ -159,11 +159,19 @@ type KPISummary struct {
 	ActiveUsers         int    `json:"active_users"`
 	MailSent            int64  `json:"mail_sent"`
 	MailReceived        int64  `json:"mail_received"`
+	MailRead            int64  `json:"mail_read"`
+	MailReplied         int64  `json:"mail_replied"`
 	DiskUploaded        int64  `json:"disk_uploaded"`
 	DiskDownloaded      int64  `json:"disk_downloaded"`
+	DiskViews           int64  `json:"disk_views"`
 	MessengerCalls      int64  `json:"messenger_calls"`
+	MessengerChats      int64  `json:"messenger_chats"`
+	MessengerChannels   int64  `json:"messenger_channels"`
 	TelemostConferences int64  `json:"telemost_conferences"`
+	TelemostCreated     int64  `json:"telemost_created"`
 	TelemostMinutes     int64  `json:"telemost_minutes"`
+	TelemostAvgMinutes  int64  `json:"telemost_avg_minutes"`
+	TelemostStreams     int64  `json:"telemost_streams"`
 }
 
 // DailyChartPoint holds aggregated daily activity metrics across services.
@@ -190,8 +198,11 @@ type UserSummary struct {
 	IsManager       bool   `json:"is_manager"`
 	IsEnabled       bool   `json:"is_enabled"`
 	MailSent        int64  `json:"mail_sent"`
+	MailReceived    int64  `json:"mail_received"`
 	DiskActions     int64  `json:"disk_actions"`
 	MessengerCalls  int64  `json:"messenger_calls"`
+	MessengerChats  int64  `json:"messenger_chats"`
+	TelemostCount   int64  `json:"telemost_count"`
 	TelemostMinutes int64  `json:"telemost_minutes"`
 }
 

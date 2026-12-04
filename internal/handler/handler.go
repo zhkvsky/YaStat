@@ -2,6 +2,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"log"
@@ -12,7 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"yastat/internal/repository"
+	"yastat/internal/model"
 )
 
 const (
@@ -20,13 +21,23 @@ const (
 	maxLimit     = 200
 )
 
-// Handler exposes REST API endpoints backed by PostgreSQL repository.
+// Store defines data persistence and query methods required by HTTP handlers.
+type Store interface {
+	GetDateBounds(ctx context.Context) (time.Time, time.Time, error)
+	GetKPISummary(ctx context.Context, from, to time.Time) (model.KPISummary, error)
+	GetDailyChart(ctx context.Context, from, to time.Time, userID string) ([]model.DailyChartPoint, error)
+	GetUsersWithStats(ctx context.Context, from, to time.Time, search string, limit, offset int) (model.UsersListResponse, error)
+	GetUserDetail(ctx context.Context, userID string, from, to time.Time) (model.UserDetailResponse, error)
+	GetAuditLogs(ctx context.Context, from, to time.Time, userID, eventType string, limit, offset int) (model.AuditLogsResponse, error)
+}
+
+// Handler exposes REST API endpoints backed by a Store implementation.
 type Handler struct {
-	repo *repository.Repository
+	repo Store
 }
 
 // New creates a new HTTP API handler.
-func New(repo *repository.Repository) *Handler {
+func New(repo Store) *Handler {
 	return &Handler{repo: repo}
 }
 
